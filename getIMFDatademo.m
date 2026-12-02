@@ -1,129 +1,138 @@
 % Some codes demonstrating the use of getIMFData.
 %
-% The codes first show how to download the US current account data from the
-% IMF Balance of Payments dataset. 
+% The codes first show how to download the UK current account data from the
+% IMF Balance of Payments (BOP) database.
 %
-% They then show how to use getIMFData to get the dictionaries and search for the code for a variable.
+% They then show how to use getIMFData to find the codes for a variable.
 %
-% Lastly they download the US current account and it's components and graph
-% them. First a graph using Matlab's plot command. And then a nice plotly
-% graph (the plotly graph requires you to install plotly, google it for
-% instructions).
+% Then they download the UK current account and its components and graph
+% them as a percent of GDP.
+%
+% Lastly they show how to get an older vintage of the data.
 
-%% Download the US current account data from the IMF Balance of Payments dataset.
+%% Download the UK current account data from the IMF Balance of Payments dataset.
 StartDate_IMF='2000';
 EndDate_IMF='2018';
-IMFdatabase='BOP';
-IMFcountrycode2L='GB';
-IMFfrequency='A'; % A is annual, Q is quarterly, M is monthly
 
-IMFdata.CAB_Net = getIMFData(IMFdatabase, 'BCA_BP6_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
+% The series_code is made of several parts separated by '.', for BOP these are
+% COUNTRY.BOP_ACCOUNTING_ENTRY.INDICATOR.UNIT.FREQUENCY
+% GBR: United Kingdom
+% NETCD_T: Net (credits less debits)
+% CAB: Current account balance
+% USD: US dollars
+% A: Annual
+IMFdata.CAB_Net = getIMFData('BOP', 'GBR.NETCD_T.CAB.USD.A',StartDate_IMF,EndDate_IMF);
 
 % The actual dates and data are kept in:
+IMFdata.CAB_Net.Dates
 IMFdata.CAB_Net.Data
 
-% If you look at the 
+% If you look at the
 IMFdata.CAB_Net
-% you will see that it is a structure that also contains a bunch of other
-% infomration relating to what exactly it is that the data is about.
+% you will see it also contains DataSeriesID, which is the series_code of
+% the data (so you can always tell what exactly it is that the data is about).
 
-%% How to use getIMFData to get the dictionaries and search for the code for a variable.
-% One way to figure out codes like 'BCA_BP6_XDC' is via the IMF website, 
-% http://data.imf.org/
+%% How to find the codes for a variable.
+% The easiest way to figure out codes like 'GBR.NETCD_T.CAB.USD.A' is via the IMF Data Explorer website,
+% https://data.imf.org/en/Data-Explorer
+% Navigate to the data you want, click the (i) info button on the left of
+% the variable and it will show the series_code. The Data Explorer URL contains
+% the database_id, e.g. datasetUrn=IMF.STA:BOP(21.0.0) means database_id='BOP'.
 
-% Alternatively, if you know the database_id, then you can use this as the
-% only input to getIMFData() and it will return a dictionary of variable codes 
-% and names which can be searched.
+% Alternatively, you can use getIMFData itself.
+% With database_id='' as the only input, getIMFData() lists all the databases
+% (as well as all the country codes and frequency codes)
+IMFdatabases=getIMFData('');
+IMFdatabases.DatabaseIDs
+% Can then look for, e.g., databases about national accounts
+IMFdatabases.DatabaseIDs(contains(IMFdatabases.DatabaseIDs.("Database Name"),'National'),:)
 
 % Some database_id include
-% IFS: International Fiscal Statistics
 % BOP: Balance of Payments
+% ANEA, QNEA: National Economic Accounts, Annual and Quarterly
+% WEO: World Economic Outlook
+% CPI: Consumer Price Index
+% ER: Exchange Rates
+% (The old IFS, International Financial Statistics, database no longer exists,
+%  its contents are now spread across ER, CPI, QNEA, MFS_*, IL, etc.)
 
-% Can grab the 'dictionary' for a given database by calling getIMFdata with only the database_id as sole input.
+% With the database_id as the only input, getIMFData() lists the codes in
+% that database, for each part of the series_code.
 BOPdictionary=getIMFData('BOP');
-
+% What are the parts of the series_code?
+BOPdictionary.SeriesCodeFormat
 % Can then look for, e.g., the country code for New Zealand
-[rowIndex,~]=find(contains(BOPdictionary.CountryCodes,'Zealand'));
-BOPdictionary.CountryCodes(rowIndex,:)
+BOPdictionary.COUNTRY(contains(BOPdictionary.COUNTRY.Name,'Zealand'),:)
+% Can then look for, e.g., the indicator for the current account
+BOPdictionary.INDICATOR(contains(BOPdictionary.INDICATOR.Name,'Current account'),:)
+% And see what the other parts are
+BOPdictionary.BOP_ACCOUNTING_ENTRY
+BOPdictionary.UNIT
+BOPdictionary.FREQUENCY
+% Note: BOP has series in domestic currency (XDC), but the observations are
+% in USD (getIMFData will warn you if you request a series that has no observations).
 
-% Can then look for, e.g., the series_id for the total net current account, you can find the formal names from the data.imf.org website 
-% (the following search gives nine results, and the one we want is the eigth)
-[rowIndex,~]=find(contains(BOPdictionary.Variables,'Current Account, Total'));
-Results=BOPdictionary.Variables(rowIndex,:)
-Results(8,2)
+%% Download the UK current account and its components and graph them.
 
-%% Download the US current account and it's components and graph them. 
-% First a graph using Matlab's plot command. 
-% Then a nice plotly graph (the plotly graph requires you to have plotly installed).
-
-% Codes for IMF Balance of Payments data that I might want to use here are as follows,
+% Codes (the INDICATOR part of the BOP series_code) that I might want to use here are as follows,
 %
-% BCA_BP6_XDC: Current Account, Total, Net, National Currency
-% 
-% BXG_BP6_XDC: Current Account, Goods and Services, Goods, Credit, National Currency
-% BMG_BP6_XDC: Current Account, Goods and Services, Goods, Debit, National Currency
-% BG_BP6_XDC: Current Account, Goods and Services, Goods, Net, National Currency
-% BXS_BP6_XDC: Current Account, Goods and Services, Services, Credit, National Currency
-% BMS_BP6_XDC: Current Account, Goods and Services, Services, Debit, National Currency
-% BS_BP6_XDC: Current Account, Goods and Services, Services, Net, National Currency
-% BGS_BP6_XDC: Current Account, Goods and Services, Goods and Services, Net, National Currency
-% BXIP_BP6_XDC: Current Account, Primary Income, Credit, National Currency
-% BMIP_BP6_XDC: Current Account, Primary Income, Debit, National Currency
-% BXIS_BP6_XDC: Current Account, Secondary Income, Credit, National Currency
-% BMIS_BP6_XDC: Current Account, Secondary Income, Debit, National Currency
-% BXTR_BP6_XDC: Supplementary Items, Total Remittances: Credit, National Currency
-% BMTR_BP6_XDC: Supplementary Items, Total Remittances: Debit, National Currency
-% BCAXF_BP6_XDC: Balance of Payments, Supplementary Items, Current Account, Net (excluding exceptional financing), National Currency
+% CAB: Current account balance (credit less debit)
+% G: Goods
+% S: Services
+% GS: Goods and services
+% IN1: Primary income
+% IN2: Secondary income
+% KAB: Capital account balance (credit less debit)
 %
-% BISOPTWR_BP6_XDC: Current Account, Secondary Income, Financial Corporations, Nonfinancial Corporations, Households, and NPISHs, Personal Transfers (Current Transfers Between Resident and Nonresident Households), Of which: Workers' Remittances, Net, National Currency
-% 
-% BK_BP6_XDC: Capital Account, Total, Net, National Currency
-% BK_CD_BP6_XDC: Capital Account, Total, Credit, National Currency
-% BK_DB_BP6_XDC: Capital Account, Total, Debit, National Currency
-% 
-% Note: XDC means own currency, can be replaced with EUR or USD
+% Combined with BOP_ACCOUNTING_ENTRY:
+% NETCD_T: Net (credits less debits)
+% CD_T: Credit/Revenue
+% DB_T: Debit/Expenditure
+%
+% Note: USD can be replaced with EUR
 
-IMFdata.CAB_Net = getIMFData(IMFdatabase, 'BCA_BP6_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
+IMFdata.CAB_Net = getIMFData('BOP', 'GBR.NETCD_T.CAB.USD.A',StartDate_IMF,EndDate_IMF);
 
-IMFdata.CAB_GoodsNet = getIMFData(IMFdatabase, 'BG_BP6_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
-IMFdata.CAB_ServicesNet = getIMFData(IMFdatabase, 'BS_BP6_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
-IMFdata.CAB_PrimaryIncomeNet = getIMFData(IMFdatabase, 'BIP_BP6_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
-IMFdata.CAB_SecondaryIncomeNet = getIMFData(IMFdatabase, 'BIS_BP6_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
+IMFdata.CAB_GoodsNet = getIMFData('BOP', 'GBR.NETCD_T.G.USD.A',StartDate_IMF,EndDate_IMF);
+IMFdata.CAB_ServicesNet = getIMFData('BOP', 'GBR.NETCD_T.S.USD.A',StartDate_IMF,EndDate_IMF);
+IMFdata.CAB_PrimaryIncomeNet = getIMFData('BOP', 'GBR.NETCD_T.IN1.USD.A',StartDate_IMF,EndDate_IMF);
+IMFdata.CAB_SecondaryIncomeNet = getIMFData('BOP', 'GBR.NETCD_T.IN2.USD.A',StartDate_IMF,EndDate_IMF);
 
-% Will also need the following from IFS (International Financial Statistics)
-% NGDP_XDC: Gross Domestic Product, Nominal, Domestic Currency (National Accounts, Current Prices, Not Seasonally Adjusted; IFS)
-IMFdata.NGDP = getIMFData('IFS', 'NGDP_XDC',IMFcountrycode2L,IMFfrequency,StartDate_IMF,EndDate_IMF);
+% Will also need GDP in US dollars, which we get from the WEO (World Economic Outlook)
+% NGDPD: Gross domestic product (GDP), Current prices, US dollar
+% (Note: WEO series_code has just three parts, COUNTRY.INDICATOR.FREQUENCY)
+IMFdata.NGDP = getIMFData('WEO', 'GBR.NGDPD.A',StartDate_IMF,EndDate_IMF);
 
 % Graph using plot
 figure(1)
-plot(IMFdata.CAB_Net.Data(:,1),100*IMFdata.CAB_Net.Data(:,2)./IMFdata.NGDP.Data(:,2))
+plot(IMFdata.CAB_Net.Dates,100*IMFdata.CAB_Net.Data./IMFdata.NGDP.Data)
 hold on
-plot(IMFdata.CAB_ServicesNet.Data(:,1),100*IMFdata.CAB_ServicesNet.Data(:,2)./IMFdata.NGDP.Data(:,2))
-plot(IMFdata.CAB_GoodsNet.Data(:,1),100*IMFdata.CAB_GoodsNet.Data(:,2)./IMFdata.NGDP.Data(:,2))
-plot(IMFdata.CAB_PrimaryIncomeNet.Data(:,1),100*IMFdata.CAB_PrimaryIncomeNet.Data(:,2)./IMFdata.NGDP.Data(:,2))
-plot(IMFdata.CAB_SecondaryIncomeNet.Data(:,1),100*IMFdata.CAB_SecondaryIncomeNet.Data(:,2)./IMFdata.NGDP.Data(:,2))
+plot(IMFdata.CAB_ServicesNet.Dates,100*IMFdata.CAB_ServicesNet.Data./IMFdata.NGDP.Data)
+plot(IMFdata.CAB_GoodsNet.Dates,100*IMFdata.CAB_GoodsNet.Data./IMFdata.NGDP.Data)
+plot(IMFdata.CAB_PrimaryIncomeNet.Dates,100*IMFdata.CAB_PrimaryIncomeNet.Data./IMFdata.NGDP.Data)
+plot(IMFdata.CAB_SecondaryIncomeNet.Dates,100*IMFdata.CAB_SecondaryIncomeNet.Data./IMFdata.NGDP.Data)
 hold off
-datetick('x','dd/mmm/yy') % make x-axis display datenum as dd/mmm/yy
+legend('Current Account Balance (Total)','Services','Goods','Primary Income','Secondary Income')
 title('UK Current Account Balance')
 ylabel('Percent of GDP')
 
 
-%% Alternative version of graph using plotly (you must install plotly, it is not default part of Matlab)
-% trace_CAB= struct('x', {cellstr(num2str(IMFdata.CAB_Net.Data(:,1)))},'y',100*IMFdata.CAB_Net.Data(:,2)./IMFdata.NGDP.Data(:,2),'name', 'Current Account Balance (Total)','type', 'scatter','marker',struct('size',1),'line',struct('dash','dash'));
-% trace1= struct('x', {cellstr(num2str(IMFdata.CAB_ServicesNet.Data(:,1)))},'y',100*IMFdata.CAB_ServicesNet.Data(:,2)./IMFdata.NGDP.Data(:,2),'name', 'Services','type', 'scatter','marker',struct('size',1));
-% trace2= struct('x', {cellstr(num2str(IMFdata.CAB_GoodsNet.Data(:,1)))},'y',100*IMFdata.CAB_GoodsNet.Data(:,2)./IMFdata.NGDP.Data(:,2),'name', 'Goods','type', 'scatter','marker',struct('size',1));
-% trace3= struct('x', {cellstr(num2str(IMFdata.CAB_PrimaryIncomeNet.Data(:,1)))},'y',100*IMFdata.CAB_PrimaryIncomeNet.Data(:,2)./IMFdata.NGDP.Data(:,2),'name', 'Income','type', 'scatter','marker',struct('size',1));
-% trace4= struct('x', {cellstr(num2str(IMFdata.CAB_SecondaryIncomeNet.Data(:,1)))},'y',100*IMFdata.CAB_SecondaryIncomeNet.Data(:,2)./IMFdata.NGDP.Data(:,2),'name', 'Transfers','type', 'scatter','marker',struct('size',1));
-% data = {trace_CAB, trace1,trace2,trace3,trace4};
-% layout = struct('title', 'USA Current Account Balance','showlegend', true,'width', 800,...
-%     'xaxis', struct('domain', [0, 0.9],'title','Year'), ...
-%     'yaxis', struct('title', 'Percent of GDP','titlefont', struct('color', 'black'),'tickfont', struct('color', 'black'),'anchor', 'free','side', 'left','position',0),...
-%     'legend',struct('x',0.9,'y',0.95));
-% response = plotly(data, struct('layout', layout, 'filename', 'USA_CurrentAccountBalance_Components', 'fileopt', 'overwrite'));
-% response.data=data; response.layout=layout;
-% saveplotlyfig(response, './Graphs/USA_CurrentAccountBalance_Components.pdf')
+%% Vintages
+% Some databases have older vintages of the data available, e.g., the World
+% Economic Outlook from October 2025. The vintage_id is year and month,
+% 'yyyyMmm' or 'yyyy-mm'. To see which vintages there are, use the
+% dictionary for the database
+WEOdictionary=getIMFData('WEO');
+WEOdictionary.Vintages
 
+% UK GDP (in US dollars), including the forecasts, from the October 2025 WEO
+IMFdata.NGDP_Oct2025 = getIMFData('WEO', 'GBR.NGDPD.A',[],[],'2025M10');
+% And from the current WEO
+IMFdata.NGDP_Current = getIMFData('WEO', 'GBR.NGDPD.A');
 
-
-
+figure(2)
+plot(IMFdata.NGDP_Oct2025.Dates,IMFdata.NGDP_Oct2025.Data/10^9,IMFdata.NGDP_Current.Dates,IMFdata.NGDP_Current.Data/10^9)
+legend('WEO October 2025','WEO current')
+title('UK GDP (including WEO forecasts)')
+ylabel('Billions of US dollars')
 
